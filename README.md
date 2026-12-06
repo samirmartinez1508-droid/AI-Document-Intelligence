@@ -236,3 +236,13 @@ O princípio central é utilizar a IA para interpretação, mantendo regras veri
 ---
 
 **Projeto de portfólio — Engenharia de Automação e Inteligência Artificial.**
+
+## Fluxo de desenvolvimento
+
+Este projeto utiliza Git para controle de versões.
+
+Novas funcionalidades e melhorias são desenvolvidas em branches
+separadas antes de serem integradas à branch principal (`main`).
+
+As alterações devem ser verificadas por testes automatizados
+antes da integração.
