@@ -1,0 +1,2376 @@
+{
+  "name": "Bootcamp D11 - AI Document Intelligence | Processamento Inteligente de Documentos",
+  "nodes": [
+    {
+      "parameters": {
+        "fileSelector": "/CAMINHO/DO/SEU/ARQUIVO_TESTE.pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        48
+      ],
+      "id": "3bf39e4d-ee4f-49ed-8d4b-15c496a506bc",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/upload",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "arquivo",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        48
+      ],
+      "id": "e2a3c8ce-52e3-4b8c-b811-e3216a22d124",
+      "name": "HTTP - Upload PDF",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/validar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  fornecedor: $json.fornecedor,\n  cnpj: $json.cnpj,\n  data_emissao: $json.data_emissao,\n  valor_total: $json.valor_total,\n  texto_original: $('HTTP - Upload PDF').first().json.body.texto,\n  numero_nota: $json.numero_nota ?? null,\n  chave_acesso: $json.chave_acesso ?? null\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1424,
+        -16
+      ],
+      "id": "c59cd418-7561-451e-8b52-030d320371d4",
+      "name": "HTTP - Validar Dados"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "32ebca54-1115-40f1-a17b-6ef93f87f834",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1680,
+        -16
+      ],
+      "id": "edde3291-dbc4-46b4-82e7-05adbf0993ad",
+      "name": "IF - Dados Válidos?"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.parse($json.response) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1200,
+        -16
+      ],
+      "id": "57daee81-d024-42a8-bc2a-921aee076009",
+      "name": "Preparar Dados da IA"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d011529d-5ee4-4ecd-af00-c9702a451dc6",
+              "name": "status",
+              "value": "Revisão manual",
+              "type": "string"
+            },
+            {
+              "id": "9dff17aa-0c29-4c72-8057-0e0c95bd7489",
+              "name": "arquivo",
+              "value": "={{ $('HTTP - Upload PDF').first().json.body.arquivo_recebido }}",
+              "type": "string"
+            },
+            {
+              "id": "bfd0dbf5-5108-458c-9219-9a8bb5f3b6dd",
+              "name": "motivo_revisao",
+              "value": "={{ $json.erros.join('; ') }}",
+              "type": "string"
+            },
+            {
+              "id": "fa8977de-927a-4808-af5b-6ff5a79f1539",
+              "name": "data_processamento",
+              "value": "={{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "b85029e0-2baa-4eae-92fb-edc24acbec03",
+              "name": "documento_id",
+              "value": "={{ $('HTTP - Upload PDF').first().json.body.documento_id }}",
+              "type": "string"
+            },
+            {
+              "id": "22a70a22-cd3b-4c0c-95aa-7cb8fe593ada",
+              "name": "valor_ia",
+              "value": "={{ $json.conferencia_financeira.valor_ia }}",
+              "type": "number"
+            },
+            {
+              "id": "3367c005-581e-4ce6-8408-b4aaf35fb3b2",
+              "name": "valor_pdf",
+              "value": "={{ $json.conferencia_financeira.valor_pdf }}",
+              "type": "number"
+            },
+            {
+              "id": "902782c2-aebb-49a3-91d0-b83fa858f2c6",
+              "name": "tipo_divergencia",
+              "value": "={{ $json.conferencia_financeira.tipo_divergencia }}",
+              "type": "string"
+            },
+            {
+              "id": "e193c80a-00f4-4572-9fef-095472b3074a",
+              "name": "numero_nota",
+              "value": "={{ $json.identificadores_pdf?.numero_nota ?? $json.dados?.numero_nota ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "09b2da15-f878-4d15-8269-6ef36497436c",
+              "name": " chave_fiscal_validada",
+              "value": "={{ $json.chave_fiscal_validada ?? '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1296,
+        224
+      ],
+      "id": "0ccdd296-6202-4474-8eac-3fbd9dbaf51b",
+      "name": "Preparar Revisão Manual"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        48
+      ],
+      "id": "0e60cf1a-5c23-4a79-a027-449dbc6976aa",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "has:attachment filename:pdf"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        -192
+      ],
+      "id": "f659a67f-8958-4e3e-81c4-8c6a7d05cdfd",
+      "name": "Gmail Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -192
+      ],
+      "id": "99521dba-57df-4651-add2-66b0868588ca",
+      "name": "Gmail - Obter Documento"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => ({\n  json: item.json,\n  binary: {\n    data: item.binary.attachment_0\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -192
+      ],
+      "id": "009780e7-86d6-431d-93f2-1a1181d362e6",
+      "name": "Padronizar Entrada Gmail"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a8094efd-399f-46d3-a233-671713824931",
+              "name": "status",
+              "value": "Aprovado",
+              "type": "string"
+            },
+            {
+              "id": "1243115c-7f12-4b8c-8437-26fd792beb79",
+              "name": "arquivo",
+              "value": "={{ $('HTTP - Upload PDF').first().json.body.arquivo_recebido }}",
+              "type": "string"
+            },
+            {
+              "id": "66164d9c-ad4c-4ffa-8ddf-6e99bd052996",
+              "name": "fornecedor",
+              "value": "={{ $json.dados.fornecedor }}",
+              "type": "string"
+            },
+            {
+              "id": "4269c737-40a6-4e0d-9ef4-72c2f2fb1611",
+              "name": "cnpj",
+              "value": "={{ $json.dados.cnpj }}",
+              "type": "string"
+            },
+            {
+              "id": "c19431b3-b792-4f56-8bc2-9e70b437eea4",
+              "name": "data_emissao",
+              "value": "={{ $json.dados.data_emissao }}",
+              "type": "string"
+            },
+            {
+              "id": "63a572c2-0d98-42a6-970d-b9eab360190e",
+              "name": "valor_total",
+              "value": "={{ $json.dados.valor_total }}",
+              "type": "number"
+            },
+            {
+              "id": "aa8eb823-f384-4f88-860b-3e7d25a228ee",
+              "name": "data_processamento",
+              "value": "={{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "69c9d49f-070f-44a7-ae4b-940ef8d66f75",
+              "name": "documento_id",
+              "value": "={{ $('HTTP - Upload PDF').first().json.body.documento_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c81a281b-621d-4dab-ab0a-c51cfd829c12",
+              "name": "numero_nota",
+              "value": "={{ $json.identificadores_pdf?.numero_nota ?? $json.dados.numero_nota ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cdd329e9-ed5d-4554-85d6-a7cf17f7905b",
+              "name": "chave_fiscal_validada",
+              "value": "={{ $json.chave_fiscal_validada ?? '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1936,
+        -96
+      ],
+      "id": "8032c20f-e741-4d41-99ef-8ad9cf4bcc50",
+      "name": "Preparar Documento Aprovado"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documentos Aprovados"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $('Preparar Documento Aprovado').first().json.status }}",
+            "arquivo": "={{ $('Preparar Documento Aprovado').first().json.arquivo }}",
+            "data_processamento": "={{ $('Preparar Documento Aprovado').first().json.data_processamento }}",
+            "documento_id": "={{ $('Preparar Documento Aprovado').first().json.documento_id }}",
+            "fornecedor": "={{ $('Preparar Documento Aprovado').first().json.fornecedor }}",
+            "cnpj": "={{ $('Preparar Documento Aprovado').first().json.cnpj }}",
+            "data_emissao": "={{ $('Preparar Documento Aprovado').first().json.data_emissao }}",
+            "valor_total": "={{ $('Preparar Documento Aprovado').first().json.valor_total }}",
+            "numero_nota": "={{ $('Preparar Documento Aprovado').first().json.numero_nota }}",
+            "chave_fiscal_validada": "={{ $('Preparar Documento Aprovado').first().json.chave_fiscal_validada }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "vinculo_revisao",
+              "displayName": "vinculo_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "arquivo",
+              "displayName": "arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fornecedor",
+              "displayName": "fornecedor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cnpj",
+              "displayName": "cnpj",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data_emissao",
+              "displayName": "data_emissao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "valor_total",
+              "displayName": "valor_total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data_processamento",
+              "displayName": "data_processamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "documento_id",
+              "displayName": "documento_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numero_nota",
+              "displayName": "numero_nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chave_fiscal_validada",
+              "displayName": "chave_fiscal_validada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2656,
+        80
+      ],
+      "id": "03a9b92f-0e0a-41a2-afde-8b73c7383cbd",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "sendTo": "CONFIGURAR_EMAIL_DESTINO",
+        "subject": "={{ '⚠️ Revisão manual necessária - ' + $json.arquivo }}",
+        "emailType": "text",
+        "message": "={{ `DOCUMENTO PENDENTE DE REVISÃO\n\nStatus: ${$json.status}\nArquivo: ${$json.arquivo}\n\nMOTIVO DA REVISÃO:\n${$json.motivo_revisao}\n\nAÇÃO NECESSÁRIA:\nVerificar o documento original antes de aprová-lo.\n\n---\nBootcamp D11 - AI Document Intelligence` }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        480
+      ],
+      "id": "690cd7a0-031b-4dcb-8ae4-b5691702ec1c",
+      "name": "Send a message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "abe9cd22-42b0-4073-b43b-a61f8de6e896",
+              "name": "status",
+              "value": "Revisão manual",
+              "type": "string"
+            },
+            {
+              "id": "68038729-352a-4217-ad89-dd91f14d8a71",
+              "name": "arquivo",
+              "value": "={{ $('Gmail - Obter Documento').first().binary.attachment_0.fileName }}",
+              "type": "string"
+            },
+            {
+              "id": "9f9a622c-13b6-4957-88fe-abebfb9359c0",
+              "name": "motivo_revisao",
+              "value": "={{ $json.body.detail.motivo }}",
+              "type": "string"
+            },
+            {
+              "id": "f343db02-823d-4bf8-9c1f-ca14353ace97",
+              "name": "data_processamento",
+              "value": "={{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "4c187d70-bc4a-4675-8f58-57194f97068b",
+              "name": "documento_id",
+              "value": "={{ $json.body.detail.documento_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1024,
+        464
+      ],
+      "id": "f9f0bac3-bcd8-4532-9a3d-f6edda1ed11b",
+      "name": "Preparar Revisão de PDF"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e4fef21e-113a-4ead-95a7-42db06343269",
+              "leftValue": "={{ Number($json.statusCode) }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        48
+      ],
+      "id": "2f8cc32d-5780-4333-adc2-8ea592e7582e",
+      "name": "IF - PDF Processável?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1018878318,
+          "mode": "list",
+          "cachedResultName": "Revisão Manual"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "Revisão manual",
+            "arquivo": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.arquivo : $('Preparar Revisão de PDF').first().json.arquivo }}",
+            "motivo_revisao": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.motivo_revisao : $('Preparar Revisão de PDF').first().json.motivo_revisao }}",
+            "data_processamento": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.data_processamento : $('Preparar Revisão de PDF').first().json.data_processamento }}",
+            "documento_id": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.documento_id : $('Preparar Revisão de PDF').first().json.documento_id }}",
+            "status_revisao": "Pendente",
+            "valor_ia": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.valor_ia ?? null : null }}",
+            "valor_pdf": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.valor_pdf ?? null : null }}",
+            "tipo_divergencia": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.tipo_divergencia ?? null : null }}",
+            "numero_nota": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.numero_nota ?? '' : '' }}",
+            "chave_fiscal_validada": "={{ $('Preparar Revisão Manual').isExecuted ? $('Preparar Revisão Manual').first().json.chave_fiscal_validada ?? '' : '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status_revisao",
+              "displayName": "status_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "arquivo",
+              "displayName": "arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "motivo_revisao",
+              "displayName": "motivo_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data_processamento",
+              "displayName": "data_processamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "documento_id",
+              "displayName": "documento_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "valor_ia",
+              "displayName": "valor_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "valor_pdf",
+              "displayName": "valor_pdf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "tipo_divergencia",
+              "displayName": "tipo_divergencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data_resolucao",
+              "displayName": "data_resolucao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "decisao_revisao",
+              "displayName": "decisao_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "responsavel_revisao",
+              "displayName": "responsavel_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numero_nota",
+              "displayName": "numero_nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chave_fiscal_validada",
+              "displayName": "chave_fiscal_validada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1776,
+        480
+      ],
+      "id": "4a644d4c-52de-4e06-90b5-834cb9ca9a09",
+      "name": "Append row in sheet1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documentos Aprovados"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "documento_id",
+              "lookupValue": "={{ $('Preparar Documento Aprovado').first().json.documento_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2176,
+        -96
+      ],
+      "id": "c536a15f-391a-40c4-ad3a-4ecd340b3c40",
+      "name": "Consultar Documentos Aprovados",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  model: \"qwen2.5:3b\",\n\n  prompt: `Você extrai dados de notas fiscais brasileiras.\nSua tarefa é copiar informações presentes no documento, nunca estimar ou inventar valores.\n\nIDENTIFICAÇÃO DO DOCUMENTO:\n- Em NFS-e, \"Número da NFS-e\" ou \"Número da Nota\" identifica a nota.\n- \"Número do RPS\" é outro campo. NUNCA utilize o RPS como numero_nota.\n- Em NF-e, utilize o número identificado como \"Nº\" ou \"Número da NF-e\" no contexto da nota.\n- A chave_acesso só pode ser preenchida quando houver uma chave de acesso da NF-e com 44 dígitos.\n- Preserve zeros à esquerda em numero_nota.\n\nIDENTIFICAÇÃO DAS PARTES:\n- fornecedor: razão social do emitente ou prestador.\n- cnpj: CNPJ do emitente ou prestador, nunca do destinatário.\n- documento_destinatario: CPF ou CNPJ do destinatário ou tomador.\n- endereco_emitente: endereço do emitente ou prestador.\n- endereco_destinatario: endereço do destinatário ou tomador.\n\nDATAS E VALORES:\n- data_emissao: utilize exclusivamente a data de emissão, no formato AAAA-MM-DD.\n- valor_total: valor monetário efetivo da operação.\n- Em NFS-e, priorize \"Valor dos Serviços\" e considere descontos e retenções aplicáveis.\n- Em NF-e, priorize \"Valor Total da Nota\".\n- Nunca utilize número da nota, número do RPS, código do serviço, base tributária, alíquota ou valor de imposto como valor_total.\n- Converta 29,90 para 29.90 e 3.254,07 para 3254.07.\n- valor_total deve ser um número JSON.\n\nREGRAS DE SEGURANÇA:\n- Extraia exclusivamente dados presentes no texto.\n- Quando um dado estiver ausente ou ambíguo, retorne null.\n- Nunca preencha um campo com um número pertencente a outro campo.\n- Retorne exatamente as nove propriedades solicitadas.\n- Não escreva explicações.\n\nTEXTO DA NOTA FISCAL:\n${$('HTTP - Upload PDF').first().json.body.texto}`,\n\n  format: {\n    type: \"object\",\n    properties: {\n      fornecedor: { type: [\"string\", \"null\"] },\n      cnpj: { type: [\"string\", \"null\"] },\n      data_emissao: { type: [\"string\", \"null\"] },\n      valor_total: { type: [\"number\", \"null\"] },\n      numero_nota: { type: [\"string\", \"null\"] },\n      chave_acesso: { type: [\"string\", \"null\"] },\n      endereco_emitente: { type: [\"string\", \"null\"] },\n      documento_destinatario: { type: [\"string\", \"null\"] },\n      endereco_destinatario: { type: [\"string\", \"null\"] }\n    },\n    required: [\n      \"fornecedor\",\n      \"cnpj\",\n      \"data_emissao\",\n      \"valor_total\",\n      \"numero_nota\",\n      \"chave_acesso\",\n      \"endereco_emitente\",\n      \"documento_destinatario\",\n      \"endereco_destinatario\"\n    ],\n    additionalProperties: false\n  },\n\n  stream: false\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        -16
+      ],
+      "id": "497779d2-f631-4dca-b08c-fde0e4f10c5d",
+      "name": "HTTP - Interpretar com IA"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "88f19f28-960f-4db7-b55e-47c2df2651c4",
+              "leftValue": "={{ $json.documento_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2400,
+        -96
+      ],
+      "id": "cd540b49-3b3c-4225-998b-07db7366673f",
+      "name": "IF - Documento Duplicado?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1018878318,
+          "mode": "list",
+          "cachedResultName": "Revisão Manual"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "documento_id",
+              "lookupValue": "={{ $json.documento_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        464
+      ],
+      "id": "3fc46394-0c69-45e3-a53d-1ff15c761129",
+      "name": "Consultar Documentos em Revisão",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cfe354d7-4690-4e36-9cd8-b2326a6b60e3",
+              "leftValue": "={{ $json.documento_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1504,
+        464
+      ],
+      "id": "4d94c6d1-1309-4e67-9041-fe46dfad8995",
+      "name": "IF - Revisão Duplicada?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1018878318,
+          "mode": "list",
+          "cachedResultName": "Revisão Manual"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "status_revisao",
+              "lookupValue": "Pendente"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2576,
+        1216
+      ],
+      "id": "293b01e6-667d-4ca7-839c-a95aee2a5643",
+      "name": "Consultar Revisões Pendentes de Decisão"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "37261e64-0492-49eb-ba92-0ab8fa990b69",
+              "leftValue": "={{ $json.decisao_revisao }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2752,
+        1120
+      ],
+      "id": "7d17e597-45c1-4621-920f-5b9306b158dd",
+      "name": "IF - Decisão Humana Informada?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b60dc632-195f-4e33-be00-ae2f978d0a68",
+              "leftValue": "={{ ($json.responsavel_revisao ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2960,
+        976
+      ],
+      "id": "264a74fa-aee1-431b-b02c-1fd5dcdf43f1",
+      "name": "IF - Responsável Informado?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dce8ef57-f110-4033-be7b-984260bf3bed",
+              "leftValue": "=\n{{ [\"Aprovado após revisão\", \"Rejeitado\", \"Associação confirmada\", \"Associação rejeitada\"].includes(($json.decisao_revisao ?? \"\").trim()).toBoolean() }}\n",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3152,
+        816
+      ],
+      "id": "a659622b-efac-4be7-aa1c-9bd92025c7e3",
+      "name": "IF - Decisão Permitida?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1018878318,
+          "mode": "list",
+          "cachedResultName": "Revisão Manual"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "documento_id": "={{ $json.documento_id }}",
+            "status_revisao": "Resolvido",
+            "data_resolucao": "={{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }}",
+            "decisao_revisao": "={{ $json.decisao_revisao }}",
+            "responsavel_revisao": "=﻿﻿{{ $json.responsavel_revisao }}"
+          },
+          "matchingColumns": [
+            "documento_id"
+          ],
+          "schema": [
+            {
+              "id": "status_revisao",
+              "displayName": "status_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "arquivo",
+              "displayName": "arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "motivo_revisao",
+              "displayName": "motivo_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_processamento",
+              "displayName": "data_processamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "documento_id",
+              "displayName": "documento_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "valor_ia",
+              "displayName": "valor_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "valor_pdf",
+              "displayName": "valor_pdf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tipo_divergencia",
+              "displayName": "tipo_divergencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_resolucao",
+              "displayName": "data_resolucao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decisao_revisao",
+              "displayName": "decisao_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "responsavel_revisao",
+              "displayName": "responsavel_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3776,
+        352
+      ],
+      "id": "57372477-3ceb-43da-b40c-9fac1ed51e97",
+      "name": "Atualizar Revisão Manual"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "80f19cd9-fa4c-467e-bdd1-591b538d675c",
+              "leftValue": "={{ ($json.decisao_revisao ?? '').trim() }}\n",
+              "rightValue": "Aprovado após revisão",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "e2c4b29a-3306-4644-a858-8ac9b0b1ab11",
+              "leftValue": "={{ ($json.decisao_revisao ?? '').trim() }}",
+              "rightValue": "Rejeitado",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3360,
+        688
+      ],
+      "id": "0ce275c5-cef4-429b-ba27-20f4f61cb5a0",
+      "name": "IF - Decisão de Documento?"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        2384,
+        1216
+      ],
+      "id": "15e451d5-162b-4385-9978-dfedc572a0a8",
+      "name": "Trigger - Verificar Decisões Humanas"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "bb884686-bf09-4e9e-9cf2-1e5f760ddb22",
+              "leftValue": "={{ ($json.decisao_revisao ?? '').trim() }}",
+              "rightValue": "Associação confirmada",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3552,
+        800
+      ],
+      "id": "cb2d9280-c069-4ba5-9873-a456f30aa5ed",
+      "name": "IF - Associação Confirmada?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0455e28a-e87d-427e-b32d-c2cf76e5afc6",
+              "leftValue": "={{ ($json.documento_id_vinculado ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3776,
+        704
+      ],
+      "id": "ec05b25d-6255-4390-b68e-2099dfe89ad6",
+      "name": "IF - Documento Vinculado Informado?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documentos Aprovados"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "documento_id",
+              "lookupValue": "={{ $json.documento_id_vinculado }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4000,
+        608
+      ],
+      "id": "bc812886-ebc2-46a7-8a8f-60737a63edb5",
+      "name": "Consultar Documento Vinculado",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b9a31abd-0371-494f-acc0-d63e909da36f",
+              "leftValue": "={{ $json.documento_id ?? '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4224,
+        608
+      ],
+      "id": "f36e2408-7f96-4fc6-a767-22a131397bfa",
+      "name": "IF - Documento Aprovado Encontrado?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8a7af794-2a05-408f-8271-40deb501102c",
+              "leftValue": "={{ String($json.chave_fiscal_validada ?? '').trim() }}",
+              "rightValue": "={{ String($('IF - Documento Vinculado Informado?').first().json.chave_fiscal_validada ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "9fa322e1-614a-4521-885e-4527ec46d9ee",
+              "leftValue": "={{ String($json.chave_fiscal_validada ?? '').trim().length }}",
+              "rightValue": "={{ 44 }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "d9a5c1b5-85d0-46cb-bea3-52b19a8f60d5",
+              "leftValue": "={{ $json.documento_id }}",
+              "rightValue": "={{ $('IF - Documento Vinculado Informado?').first().json.documento_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "e540f66d-3223-40ae-b880-11b9d7a7ac2c",
+              "leftValue": "=\n{{ (() => {\n  const vinculo = String($json.vinculo_revisao ?? '').trim();\n\n  const revisao = String(\n    $('IF - Documento Vinculado Informado?').first().json.documento_id ?? ''\n  ).trim();\n\n  return !vinculo || vinculo === revisao\n    ? 'PERMITIR'\n    : 'BLOQUEAR';\n})() }}\n",
+              "rightValue": "PERMITIR",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4448,
+        512
+      ],
+      "id": "c4cdddc3-c785-427b-8147-1afda1b3d7e1",
+      "name": "IF - Identidade Fiscal Compatível?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4c6e2ef2-b73e-4eb8-9530-6a764d197c6f",
+              "name": "documento_id_revisao",
+              "value": "={{ $('IF - Documento Vinculado Informado?').first().json.documento_id}}",
+              "type": "string"
+            },
+            {
+              "id": "1ca36415-7159-47de-a76a-d9ba913e9918",
+              "name": "documento_id_aprovado",
+              "value": "={{ $json.documento_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e8901397-9c0c-4844-9d8e-66e8dbf5ebcf",
+              "name": "chave_fiscal_validada",
+              "value": "={{ $json.chave_fiscal_validada }}",
+              "type": "string"
+            },
+            {
+              "id": "3e98703c-6a1a-49a5-a97b-4c653b057728",
+              "name": "decisao_revisao",
+              "value": "={{ $('IF - Documento Vinculado Informado?').first().json.decisao_revisao }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4672,
+        416
+      ],
+      "id": "457c6677-c9bf-4df4-a812-1ece841d82d3",
+      "name": "Preparar Vínculo Confirmado"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documentos Aprovados"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "documento_id": "= {{ $json.documento_id_aprovado }}",
+            "vinculo_revisao": "= {{ $json.documento_id_revisao }}",
+            "row_number": "={{ $('Consultar Documento Vinculado').first().json.row_number }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "vinculo_revisao",
+              "displayName": "vinculo_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "arquivo",
+              "displayName": "arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "fornecedor",
+              "displayName": "fornecedor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "cnpj",
+              "displayName": "cnpj",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_emissao",
+              "displayName": "data_emissao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "valor_total",
+              "displayName": "valor_total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_processamento",
+              "displayName": "data_processamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "documento_id",
+              "displayName": "documento_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numero_nota",
+              "displayName": "numero_nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "chave_fiscal_validada",
+              "displayName": "chave_fiscal_validada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4896,
+        416
+      ],
+      "id": "0bf7c0fb-f2cf-458c-8178-c07ee97ab9c8",
+      "name": "Registrar Vínculo no Documento Aprovado"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURAR_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1018878318,
+          "mode": "list",
+          "cachedResultName": "Revisão Manual"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Consultar Revisões Pendentes de Decisão').first().json.row_number }}\n",
+            "status_revisao": "Resolvido",
+            "data_resolucao": "={{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "documento_id_vinculado",
+              "displayName": "documento_id_vinculado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status_revisao",
+              "displayName": "status_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "arquivo",
+              "displayName": "arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "motivo_revisao",
+              "displayName": "motivo_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_processamento",
+              "displayName": "data_processamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "documento_id",
+              "displayName": "documento_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "valor_ia",
+              "displayName": "valor_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "valor_pdf",
+              "displayName": "valor_pdf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tipo_divergencia",
+              "displayName": "tipo_divergencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data_resolucao",
+              "displayName": "data_resolucao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decisao_revisao",
+              "displayName": "decisao_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "responsavel_revisao",
+              "displayName": "responsavel_revisao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "numero_nota",
+              "displayName": "numero_nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "chave_fiscal_validada",
+              "displayName": "chave_fiscal_validada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        5360,
+        304
+      ],
+      "id": "dce4159a-5c92-4025-93f3-2c553c5d3885",
+      "name": "Concluir Revisão Associada"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "13bd6cd4-0121-465e-aa66-6db6e09c0259",
+              "leftValue": "=\n{{ (() => {\n  const esperado = $('Preparar Vínculo Confirmado').first().json;\n\n  const documentoRetornado = String($json.documento_id ?? '').trim();\n  const documentoEsperado = String(esperado.documento_id_aprovado ?? '').trim();\n\n  const vinculoRetornado = String($json.vinculo_revisao ?? '').trim();\n  const vinculoEsperado = String(esperado.documento_id_revisao ?? '').trim();\n\n  const confirmado =\n    documentoRetornado !== '' &&\n    vinculoRetornado !== '' &&\n    documentoRetornado === documentoEsperado &&\n    vinculoRetornado === vinculoEsperado;\n\n  return confirmado ? 'CONFIRMADO' : 'NAO_CONFIRMADO';\n})() }}\n",
+              "rightValue": "CONFIRMADO",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5120,
+        416
+      ],
+      "id": "056f9b74-bc27-4e50-aea2-74e7005c21d2",
+      "name": "IF - Vínculo Registrado?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7e861d0a-6af8-4109-95f3-d9b4632629c9",
+              "leftValue": "={{ ($json.decisao_revisao ?? '').trim() }}",
+              "rightValue": "Rejeitado",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3552,
+        544
+      ],
+      "id": "da415500-8778-4a1e-9e0a-1327fafe77ad",
+      "name": "IF - Documento Rejeitado?"
+    }
+  ],
+  "connections": {
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Upload PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Upload PDF": {
+      "main": [
+        [
+          {
+            "node": "IF - PDF Processável?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP - Validar Dados": {
+      "main": [
+        [
+          {
+            "node": "IF - Dados Válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Dados da IA": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Validar Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Dados Válidos?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Documento Aprovado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Revisão Manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Obter Documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Obter Documento": {
+      "main": [
+        [
+          {
+            "node": "Padronizar Entrada Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Padronizar Entrada Gmail": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Upload PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Documento Aprovado": {
+      "main": [
+        [
+          {
+            "node": "Consultar Documentos Aprovados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Revisão Manual": {
+      "main": [
+        [
+          {
+            "node": "Consultar Documentos em Revisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Revisão de PDF": {
+      "main": [
+        [
+          {
+            "node": "Consultar Documentos em Revisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - PDF Processável?": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Interpretar com IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Revisão de PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Documentos Aprovados": {
+      "main": [
+        [
+          {
+            "node": "IF - Documento Duplicado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Interpretar com IA": {
+      "main": [
+        [
+          {
+            "node": "Preparar Dados da IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Documento Duplicado?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Documentos em Revisão": {
+      "main": [
+        [
+          {
+            "node": "IF - Revisão Duplicada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Revisão Duplicada?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Revisões Pendentes de Decisão": {
+      "main": [
+        [
+          {
+            "node": "IF - Decisão Humana Informada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Decisão Humana Informada?": {
+      "main": [
+        [
+          {
+            "node": "IF - Responsável Informado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Responsável Informado?": {
+      "main": [
+        [
+          {
+            "node": "IF - Decisão Permitida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Decisão Permitida?": {
+      "main": [
+        [
+          {
+            "node": "IF - Decisão de Documento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Decisão de Documento?": {
+      "main": [
+        [
+          {
+            "node": "IF - Documento Rejeitado?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF - Associação Confirmada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger - Verificar Decisões Humanas": {
+      "main": [
+        [
+          {
+            "node": "Consultar Revisões Pendentes de Decisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Associação Confirmada?": {
+      "main": [
+        [
+          {
+            "node": "IF - Documento Vinculado Informado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Documento Vinculado Informado?": {
+      "main": [
+        [
+          {
+            "node": "Consultar Documento Vinculado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Documento Vinculado": {
+      "main": [
+        [
+          {
+            "node": "IF - Documento Aprovado Encontrado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Documento Aprovado Encontrado?": {
+      "main": [
+        [
+          {
+            "node": "IF - Identidade Fiscal Compatível?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Identidade Fiscal Compatível?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Vínculo Confirmado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Vínculo Confirmado": {
+      "main": [
+        [
+          {
+            "node": "Registrar Vínculo no Documento Aprovado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Vínculo no Documento Aprovado": {
+      "main": [
+        [
+          {
+            "node": "IF - Vínculo Registrado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Vínculo Registrado?": {
+      "main": [
+        [
+          {
+            "node": "Concluir Revisão Associada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Documento Rejeitado?": {
+      "main": [
+        [
+          {
+            "node": "Atualizar Revisão Manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": []
+}
