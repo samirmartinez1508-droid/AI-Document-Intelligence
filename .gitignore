@@ -1,4 +1,21 @@
+# Ambiente virtual
 .venv/
+
+# Arquivos temporários do Python
 __pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Credenciais e configurações locais
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Documentos fiscais e dados locais
 documentos/
+*.pdf
+
+# Arquivos do macOS
+.DS_Store
